@@ -26,8 +26,10 @@ interface OpenClip {
 const TEST_SECONDS = 2;
 const CLIP_SECONDS = 5;
 const MAIN_MODES: CameraAsk[] = [
-  { label: 'Back camera, 1080p, asked for 60', width: 1920, height: 1080, fps: 60 },
+  // First is the default: on the iPhone 16 Pro Max, 720p really records 60 fps while 1080p drops to 30.
   { label: 'Back camera, 720p, asked for 60', width: 1280, height: 720, fps: 60 },
+  { label: 'Back camera, 1080p, asked for 60', width: 1920, height: 1080, fps: 60 },
+  { label: 'Back camera, 1080p, insisted on 60', width: 1920, height: 1080, fps: 60, insist: true },
   { label: 'Back camera, 1080p, asked for 120', width: 1920, height: 1080, fps: 120 },
   { label: 'Back camera, 720p, asked for 240', width: 1280, height: 720, fps: 240 },
   { label: 'Front camera, 1080p, asked for 60', width: 1920, height: 1080, fps: 60, facing: 'user' },
@@ -36,7 +38,7 @@ const MAIN_MODES: CameraAsk[] = [
 const message = (e: unknown) => (e instanceof Error ? e.message || e.name : String(e));
 const isStandalone = () =>
   matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
-/** Fastest back camera mode. Within 1 fps counts as a tie, and the earlier one wins (main camera, 1080p first). */
+/** Fastest back camera mode. Within 1 fps counts as a tie, and the earlier one wins (main camera, 720p first). */
 const best = (results: ModeResult[]) => {
   const back = results.filter((r) => r.timing && r.ask.facing !== 'user');
   const top = Math.max(...back.map((r) => r.timing!.averageFps));
@@ -154,7 +156,8 @@ export function App() {
           frames.close();
         } catch (e) {
           if (e instanceof DOMException && e.name === 'NotAllowedError') throw e;
-          found.push({ ask, error: message(e) });
+          const refused = e instanceof Error && e.name === 'OverconstrainedError';
+          found.push({ ask, error: refused ? 'This camera cannot do that size and speed together.' : message(e) });
         }
         setResults([...found]);
       };
@@ -258,6 +261,9 @@ export function App() {
           <>
             <Check name={`Saved ${new Date(clip.savedAt).toLocaleString()}`} ok={clip.intact} text={clip.intact ? 'Undamaged' : 'Damaged'} />
             <Check name="Recorded speed" ok={null} text={clip.timing ? `${clip.timing.averageFps.toFixed(1)} fps` : 'Cannot tell'} />
+            {clip.timing && clip.timing.averageFps < 50 && (
+              <p className="bad" role="alert">This video is slower than 50 fps, so a jump height from it would be less exact. Try again in brighter light.</p>
+            )}
             {clip.frames.canDecode ? (
               <>
                 <canvas ref={canvas} />

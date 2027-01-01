@@ -58,6 +58,8 @@ try {
   } else {
   await page.getByRole('button', { name: 'Film a 5 second test' }).click();
   await page.locator('canvas[data-frame="0"]').waitFor({ timeout: 20000 });
+  assert.ok(await page.getByText(/at 0\.0000 s/).isVisible());
+  assert.deepEqual(await page.locator('canvas').evaluate((c: HTMLCanvasElement) => [c.width, c.height]), [1280, 720], 'films in the 60 fps size by default');
   await page.getByRole('button', { name: 'Next' }).click();
   await page.locator('canvas[data-frame="1"]').waitFor();
   await page.getByRole('button', { name: 'Back', exact: false }).last().click();

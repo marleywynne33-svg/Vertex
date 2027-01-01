@@ -5,6 +5,8 @@ export interface CameraAsk {
   fps: number;
   facing?: 'environment' | 'user';
   deviceId?: string;
+  /** Refuse anything smaller or slower, instead of letting the phone quietly pick a slower speed. */
+  insist?: boolean;
 }
 
 export interface Recording {
@@ -47,9 +49,9 @@ export async function record(ask: CameraAsk, seconds: number, preview: HTMLVideo
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: false,
     video: {
-      width: { ideal: ask.width },
-      height: { ideal: ask.height },
-      frameRate: { ideal: ask.fps },
+      width: { ideal: ask.width, ...(ask.insist && { min: ask.width }) },
+      height: { ideal: ask.height, ...(ask.insist && { min: ask.height }) },
+      frameRate: { ideal: ask.fps, ...(ask.insist && { min: ask.fps - 10 }) },
       ...(ask.deviceId ? { deviceId: { exact: ask.deviceId } } : { facingMode: { ideal: ask.facing ?? 'environment' } }),
     },
   });
