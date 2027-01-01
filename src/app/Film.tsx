@@ -163,7 +163,7 @@ export function Film({ onBack, onFilmed }: { onBack: () => void; onFilmed: (take
               <summary>How to set up</summary>
               <ol>
                 <li>Prop the phone upright at about knee height, leaning back slightly, roughly 3 metres from where you will jump.</li>
-                <li>Put a shoe where your feet will be. Tilt the phone until the shoe sits on the FEET line.</li>
+                <li>Mark the spot where you will jump by laying a ruler or strip of tape on the floor. Tilt the phone until that mark lines up with the FEET line on screen.</li>
                 <li>Move the phone nearer or further until your head is just under the HEAD line. That leaves room for the jump.</li>
                 <li>{front ? 'Check yourself on the screen from your spot.' : 'You can’t see the screen from your spot. Do one practice jump, check the playback, then adjust.'}</li>
                 <li>Use bright light and keep the floor clear, so both feet are easy to see.</li>
