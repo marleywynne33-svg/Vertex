@@ -5,6 +5,7 @@ import { mkdir } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright-core';
+import { judgeFilms } from './judge-timing.ts';
 import { checkStopwatch, type Verdict } from './stopwatch.ts';
 
 const N = 170, START = 58.6; // passes 60 on the way, where the stopwatch starts again
@@ -67,4 +68,19 @@ const ok = await Promise.all(CASES.map(async (c) => {
   return pass;
 }));
 await browser.close();
+// The full three-film judgement, including the ones it must not pass.
+const film = (name: string) => `.local/stopwatch/${name}.mp4`;
+const good = [film('steady'), film('really-uneven-and-honest'), film('steady')];
+const whole: [string, string[], number[], string][] = [
+  ['three good films', good, [0.004], 'PASS'],
+  ['only two films', good.slice(1), [], 'NOT FINISHED'],
+  ['one fast clock among good films', [...good.slice(1), film('clock-2-percent-fast')], [], 'FAIL'],
+  ['one unreadable film', [...good, film('too-blurry')], [], 'CANNOT TELL'],
+  ['a bad typed run', good, [0.021], 'FAIL'],
+];
+await Promise.all(whole.map(async ([name, files, typed, want]) => {
+  const { verdict } = await judgeFilms('back', files, typed);
+  ok.push(verdict === want);
+  console.log(`${verdict === want ? 'PASS' : 'FAIL'} ${name}: said ${verdict} (should be ${want})`);
+}));
 if (ok.includes(false)) process.exit(1);
