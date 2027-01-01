@@ -12,6 +12,8 @@ export interface CameraAsk {
 /** On the iPhone 16 Pro Max, 720p really records 60 fps while 1080p drops to 30 on every camera. */
 export const FILMING: CameraAsk = { label: 'Back camera, 720p, asked for 60', width: 1280, height: 720, fps: 60 };
 
+export const FILMING_FRONT: CameraAsk = { ...FILMING, label: 'Front camera, 720p, asked for 60', facing: 'user' };
+
 export const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /** Gives up on a step that never finishes, so a stuck camera cannot freeze the app. */

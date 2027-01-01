@@ -41,11 +41,12 @@ export class FramePictures {
 
   private async load(index: number): Promise<void> {
     const { width, height } = this.frames;
+    const copy = new OffscreenCanvas(width, height); // one is reused, to go easy on the iPhone's memory
+    const pen = copy.getContext('2d')!;
     for await (const { index: i, sample } of this.frames.range(index - BEFORE, index + AFTER)) {
       try {
         if (this.closed || this.ready.has(i)) continue;
-        const copy = new OffscreenCanvas(width, height);
-        sample.draw(copy.getContext('2d')!, 0, 0, width, height);
+        sample.draw(pen, 0, 0, width, height);
         this.ready.set(i, copy.transferToImageBitmap());
       } finally {
         sample.close();

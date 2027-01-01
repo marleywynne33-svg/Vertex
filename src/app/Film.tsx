@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Beeps } from '../camera/beeps.ts';
-import { closeCamera, explain, FILMING, openCamera, showPreview, startRecording, wait } from '../camera/camera.ts';
+import { closeCamera, explain, FILMING, FILMING_FRONT, openCamera, showPreview, startRecording, wait } from '../camera/camera.ts';
 import type { Take } from './Review.tsx';
 
 export const FILM_SECONDS = 6;
@@ -17,9 +17,11 @@ export function Film({ onBack, onFilmed }: { onBack: () => void; onFilmed: (take
   const stream = useRef<MediaStream | null>(null);
   const beeps = useRef(new Beeps());
   const run = useRef<Run | null>(null);
+  const opened = useRef(false);
   const [phase, setPhase] = useState<Phase>('opening');
   const [problem, setProblem] = useState('');
   const [delay, setDelay] = useState<5 | 10>(() => (localStorage.getItem('countdown') === '5' ? 5 : 10));
+  const [front, setFront] = useState(() => localStorage.getItem('camera') === 'front');
   const [count, setCount] = useState(0);
   const [shape, setShape] = useState({ w: 9, h: 16 });
   const [attempt, setAttempt] = useState(0);
@@ -37,8 +39,11 @@ export function Film({ onBack, onFilmed }: { onBack: () => void; onFilmed: (take
     let left = false;
     setPhase('opening');
     setProblem('');
-    openCamera(FILMING)
+    wait(opened.current ? 300 : 0) // iPhones need a moment between closing one camera and opening the next
+      .then(() => (left ? null : openCamera(front ? FILMING_FRONT : FILMING)))
       .then(async (s) => {
+        if (!s) return;
+        opened.current = true;
         if (left) return closeCamera(s);
         stream.current = s;
         s.getVideoTracks()[0]!.onended = () => !left && fail('The phone switched the camera off.');
@@ -59,7 +64,7 @@ export function Film({ onBack, onFilmed }: { onBack: () => void; onFilmed: (take
       stream.current = null;
       void lock?.release();
     };
-  }, [attempt, fail]);
+  }, [attempt, front, fail]);
   useEffect(() => {
     const b = beeps.current;
     return () => void setTimeout(() => b.close(), 1000); // let the last beep finish
@@ -157,13 +162,22 @@ export function Film({ onBack, onFilmed }: { onBack: () => void; onFilmed: (take
             <details>
               <summary>How to set up</summary>
               <ol>
-                <li>Prop the phone upright at about knee height, roughly 3 metres from where you will jump.</li>
-                <li>Put a shoe or bottle where your feet will be. Move the phone until it sits on the FEET line.</li>
-                <li>Stand there. Your head must be below the HEAD line, so there is room for the jump.</li>
+                <li>Prop the phone upright at about knee height, leaning back slightly, roughly 3 metres from where you will jump.</li>
+                <li>Put a shoe where your feet will be. Tilt the phone until the shoe sits on the FEET line.</li>
+                <li>Move the phone nearer or further until your head is just under the HEAD line. That leaves room for the jump.</li>
+                <li>{front ? 'Check yourself on the screen from your spot.' : 'You can’t see the screen from your spot. Do one practice jump, check the playback, then adjust.'}</li>
                 <li>Use bright light and keep the floor clear, so both feet are easy to see.</li>
                 <li>Jump after the long beep. Land with your legs as straight as at take-off, then bend.</li>
               </ol>
             </details>
+            <div className="row">
+              {[false, true].map((f) => (
+                <button key={String(f)} aria-pressed={front === f} className={front === f ? 'picked' : ''} onClick={() => {
+                  setFront(f);
+                  localStorage.setItem('camera', f ? 'front' : 'back');
+                }}>{f ? 'Front camera' : 'Back camera'}</button>
+              ))}
+            </div>
             <div className="row three">
               {([5, 10] as const).map((d) => (
                 <button key={d} aria-pressed={delay === d} className={delay === d ? 'picked' : ''} onClick={() => choose(d)}>{d} sec</button>

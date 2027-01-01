@@ -14,6 +14,7 @@ interface Opened {
 
 export function Mark({ id, onBack, onNewJump }: { id: string; onBack: () => void; onNewJump: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const answer = useRef<HTMLDivElement>(null);
   const [opened, setOpened] = useState<Opened | null>(null);
   const [frame, setFrame] = useState(0);
   const [shown, setShown] = useState(-1);
@@ -70,6 +71,7 @@ export function Mark({ id, onBack, onNewJump }: { id: string; onBack: () => void
     if (next.takeoff !== null && next.landing !== null) {
       const marks = { takeoff: next.takeoff, landing: next.landing };
       setSaved('saving');
+      requestAnimationFrame(() => answer.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }));
       // One after another, so a quick second tap can never be overwritten by the first.
       const mine = ++saveCount.current;
       saves.current = saves.current.then(() => saveMarks(id, marks)).then(
@@ -125,6 +127,7 @@ export function Mark({ id, onBack, onNewJump }: { id: string; onBack: () => void
           <button className="quiet" disabled={draft.landing === null} onClick={() => go(draft.landing!)}>{draft.landing === null ? 'Landing not set' : `Go to landing: ${draft.landing + 1}`}</button>
         </div>
       )}
+      <div ref={answer} className="answer">
       {saved && <p className={`center ${saved === 'saved' ? 'good' : 'dim'}`} role="status">{saved === 'saved' ? 'Marks saved' : 'Saving marks…'}</p>}
       {result && !result.ok && <section className="card alert" role="alert"><b className="bad">No height</b><p>{result.reason}</p></section>}
       {result?.ok && (
@@ -136,6 +139,7 @@ export function Mark({ id, onBack, onNewJump }: { id: string; onBack: () => void
           <p className="trust-tag">NOT TRUSTED YET: the stopwatch test has not been done.</p>
         </section>
       )}
+      </div>
       <button className="danger" onClick={() => {
         if (confirm('Are you sure? This deletes the jump and its video from this phone.')) deleteJump(id).then(onBack, (e) => setProblem(explain(e)));
       }}>Delete this jump</button>

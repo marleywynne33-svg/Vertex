@@ -31,6 +31,20 @@ await withApp(part, part === 'film' ? 5184 : 5185, async (app) => {
   await button('Start').and(page.locator(':enabled')).waitFor();
 
   if (part === 'film') {
+    // Switch to the front camera and back. The camera asked for must really change, and only one may be on.
+    await page.evaluate(() => {
+      const m = navigator.mediaDevices, g = m.getUserMedia.bind(m), w = window as any;
+      w.asked = []; w.streams = [];
+      m.getUserMedia = async (c) => { w.asked.push((c!.video as any).facingMode.ideal); const s = await g(c); w.streams.push(s); return s; };
+    });
+    for (const name of ['Front camera', 'Back camera']) {
+      await button(name).click();
+      await button('Opening camera…').waitFor();
+      await button('Start').and(page.locator(':enabled')).waitFor();
+    }
+    const cameras = await page.evaluate(() => [(window as any).asked, (window as any).streams.map((s: MediaStream) => s.active)]);
+    assert.deepEqual(cameras, [['user', 'environment'], [false, true]]);
+    console.log('PASS Front and Back camera can be switched');
     await page.screenshot({ path: `${SHOTS}/film-ready.png` });
     await button('Start').click();
     await button('Stop').click();
@@ -111,7 +125,10 @@ await withApp(part, part === 'film' ? 5184 : 5185, async (app) => {
   const four = [[59, 90], [61, 90], [60, 89], [60, 91]].map(([a, b]) => parseFloat(expected(a!, b!)));
   assert.deepEqual(range.map(Number), [Math.min(...four), Math.max(...four)]);
   console.log(`PASS one-frame-out range ${range.join(' to ')} cm`);
-  await page.screenshot({ path: `${SHOTS}/mark.png`, fullPage: true });
+  await page.waitForTimeout(600);
+  const bottom = await page.locator('[aria-label="Result"]').evaluate((e) => e.getBoundingClientRect().bottom);
+  assert.ok(bottom <= 956, 'the height scrolls into view by itself');
+  await page.screenshot({ path: `${SHOTS}/mark.png` });
   await page.locator('.picture').click({ position: { x: 200, y: 200 } });
   await page.getByText('Tap the picture to zoom out.').waitFor();
 

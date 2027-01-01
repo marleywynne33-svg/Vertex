@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { summariseTiming, type TimingSummary } from '../measure/timingSummary.ts';
 import { VideoFrames } from '../measure/videoFrames.ts';
 import { shareFiles } from '../app/share.ts';
-import { explain, FILMING, type CameraAsk } from '../camera/camera.ts';
+import { explain, FILMING, FILMING_FRONT, type CameraAsk } from '../camera/camera.ts';
 import { record, rearCameras, type Recording } from './record.ts';
 import { deleteClip, loadClip, saveClip } from './store.ts';
 
@@ -31,6 +31,7 @@ const MAIN_MODES: CameraAsk[] = [
   { label: 'Back camera, 1080p, insisted on 60', width: 1920, height: 1080, fps: 60, insist: true },
   { label: 'Back camera, 1080p, asked for 120', width: 1920, height: 1080, fps: 120 },
   { label: 'Back camera, 720p, asked for 240', width: 1280, height: 720, fps: 240 },
+  FILMING_FRONT,
   { label: 'Front camera, 1080p, asked for 60', width: 1920, height: 1080, fps: 60, facing: 'user' },
 ];
 
