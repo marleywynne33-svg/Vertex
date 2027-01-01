@@ -34,11 +34,16 @@ await withApp(part, { film: 5184, measure: 5185, timing: 5188 }[part], async (ap
     });
     await button('Timing test').click();
     await page.getByText('0 of 3 runs done').first().waitFor();
-    const differences = [0.012, -0.009, 0.004]; // what the stopwatch will seem to be out by
+    // What the stopwatch will seem to be out by. The last run uses the front camera and must not count for the back one.
+    const differences = [0.012, -0.009, 0.004, 0.018];
     for (const [n, want] of differences.entries()) {
+      const front = n === 3;
       await button('Film the stopwatch').click();
+      if (front) await button('Front camera').click();
       await button('Start').and(page.locator(':enabled')).click();
+      const pressed = Date.now();
       await page.getByText('FILMING', { exact: true }).waitFor();
+      assert.equal(Date.now() - pressed > 4800, front, 'only the front camera gets a 5 second countdown');
       await page.waitForTimeout(2500);
       await button('Stop').click();
       await page.locator('canvas[data-frame="60"]').waitFor();
@@ -64,14 +69,15 @@ await withApp(part, { film: 5184, measure: 5185, timing: 5188 }[part], async (ap
       await button('Done').click();
     }
     await page.getByText('PASS', { exact: true }).waitFor();
+    await page.getByText('1 of 3 runs done').waitFor();
     await button('Share results').click();
     await page.waitForFunction(() => (window as any).shared.length === 3);
     const [video, list, results] = await page.evaluate(() => (window as any).shared as string[]);
     assert.match(video!, /^vertex-timing-back-[\d-]+\.mp4$/);
     assert.match(list!, /\.timing\.txt$/);
-    assert.equal(JSON.parse(results!).runs.length, 3);
+    assert.equal(JSON.parse(results!).runs.map((r: { camera: string }) => r.camera).join(), 'back,back,back,front');
     await page.screenshot({ path: `${SHOTS}/timing-list.png`, fullPage: true });
-    console.log('PASS three stopwatch runs compared, judged and shared');
+    console.log('PASS four stopwatch runs (both cameras) compared, judged and shared');
     await app.reopenWithNoServer();
     page = app.page;
     await page.getByText('None yet.').waitFor(); // stopwatch films never appear as jumps

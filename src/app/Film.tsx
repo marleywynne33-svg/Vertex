@@ -13,7 +13,7 @@ interface Run {
 }
 
 interface Props {
-  /** Filming the stopwatch: same camera and recording, but no countdown and no body guide. */
+  /** Filming the stopwatch: same camera and recording, but no body guide, and a countdown only for the front camera. */
   stopwatch?: boolean;
   onBack: () => void;
   onFilmed: (take: Take) => void;
@@ -88,7 +88,8 @@ export function Film({ stopwatch = false, onBack, onFilmed }: Props) {
     try {
       setPhase('countdown');
       const t0 = performance.now();
-      const seconds: number = stopwatch ? 0 : delay;
+      // With the front camera the phone faces the stopwatch, so there must be time to let go and aim.
+      const seconds: number = stopwatch ? (front ? 5 : 0) : delay;
       for (let n = seconds; n > 0; n--) {
         setCount(n);
         beeps.current.count(n <= 3);
@@ -151,7 +152,7 @@ export function Film({ stopwatch = false, onBack, onFilmed }: Props) {
             <div className="line feet"><span>FEET on this line</span></div>
           </>
         )}
-        {!stopwatch && (phase === 'countdown' || phase === 'filming') && <div className="count" aria-live="assertive">{count}</div>}
+        {(phase === 'countdown' || (phase === 'filming' && !stopwatch)) && <div className="count" aria-live="assertive">{count}</div>}
         {phase === 'filming' && <div className="filming-now">{stopwatch ? 'FILMING' : 'FILMING. JUMP!'}</div>}
       </div>
 
@@ -167,7 +168,7 @@ export function Film({ stopwatch = false, onBack, onFilmed }: Props) {
         {(phase === 'opening' || phase === 'ready') && (
           <>
             {!stopwatch && shape.w > shape.h && <p className="bad">Turn the phone upright so your whole body fits.</p>}
-            {stopwatch ? <p>Hold the phone upright and still. Fit all four pink corners in the picture, as big as you can.</p> : <details>
+            {stopwatch ? <p>{front ? 'Prop the phone upright, facing the monitor. Look from beside the monitor and fit in all four pink corners, as big as you can. You get 5 seconds after Start.' : 'Hold the phone upright and still. Fit in all four pink corners, as big as you can.'}</p> : <details>
               <summary>How to set up</summary>
               <ol>
                 <li>Prop the phone upright at about knee height, leaning back slightly, roughly 3 metres from where you will jump.</li>
