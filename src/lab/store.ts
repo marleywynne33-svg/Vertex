@@ -1,4 +1,5 @@
 import { openDB, type DBSchema } from 'idb';
+import { fingerprint } from '../store/jumps.ts';
 
 export interface SavedClip {
   id: 'test-clip';
@@ -15,11 +16,6 @@ const db = () =>
   openDB<LabDB>('vertex-camera-test', 1, {
     upgrade: (d) => void d.createObjectStore('clips', { keyPath: 'id' }),
   });
-
-async function fingerprint(blob: Blob): Promise<string> {
-  const hash = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
-  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 export async function saveClip(blob: Blob): Promise<SavedClip> {
   const clip: SavedClip = { id: 'test-clip', savedAt: new Date().toISOString(), blob, fingerprint: await fingerprint(blob) };

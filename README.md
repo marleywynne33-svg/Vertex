@@ -2,7 +2,9 @@
 
 A personal vertical jump tester that runs on one iPhone.
 
-**Step 1 (now):** a camera test. It shows the frame rate the phone really records, steps through a saved video one frame at a time, and checks that saving, sharing and offline use work. It does not measure jumps yet.
+**Working now:** film a jump with a countdown and beeps, keep or redo it, step through it frame by frame, and mark take-off and landing. Height = 9.81 x time x time / 8, using the frame times stored in the video file.
+
+**Heights are not trusted yet.** The stopwatch timing test comes next.
 
 Videos and results stay on the phone. They are never part of this repository.
 
@@ -14,4 +16,5 @@ Videos and results stay on the phone. They are never part of this repository.
 | `npm run check:timing` | Frame times against ffprobe and known answers |
 | `npm run check:pictures` | The right picture is shown for every frame |
 | `npm run check:cameras`, `npm run check:clip` | The finished app, with a pretend camera (run `npm run build` first) |
+| `npm run check:film`, `npm run check:measure` | Filming, and measuring compared with ffprobe (run `npm run build` first) |
 | `npm run check:private` | No videos, results or real email addresses in the history |

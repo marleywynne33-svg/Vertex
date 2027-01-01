@@ -57,6 +57,21 @@ export class VideoFrames {
     return sample;
   }
 
+  /** Goes through neighbouring frames in one pass, which is much quicker than asking for them one by one. */
+  async *range(from: number, to: number): AsyncGenerator<{ index: number; sample: VideoSample }> {
+    const a = Math.max(0, from);
+    const b = Math.min(this.times.length - 1, to);
+    let index = a;
+    for await (const sample of this.sink.samples(this.times[a]! + 1e-6, this.times[b]! + 1e-6)) {
+      while (index <= b && this.times[index]! < sample.timestamp - 1e-4) index++;
+      if (index > b || Math.abs(this.times[index]! - sample.timestamp) > 1e-4) {
+        sample.close();
+        throw new Error(`The phone gave back a frame at ${sample.timestamp.toFixed(4)} s that is not in the file.`);
+      }
+      yield { index, sample };
+    }
+  }
+
   close(): void {
     this.input.dispose();
   }

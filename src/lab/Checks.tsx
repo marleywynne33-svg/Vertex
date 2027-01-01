@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { registerSW } from 'virtual:pwa-register';
 import { summariseTiming, type TimingSummary } from '../measure/timingSummary.ts';
 import { VideoFrames } from '../measure/videoFrames.ts';
-import { record, rearCameras, type CameraAsk, type Recording } from './camera.ts';
-import { shareFiles } from './share.ts';
+import { shareFiles } from '../app/share.ts';
+import { explain, FILMING, type CameraAsk } from '../camera/camera.ts';
+import { record, rearCameras, type Recording } from './record.ts';
 import { deleteClip, loadClip, saveClip } from './store.ts';
 
 interface ModeResult {
@@ -26,8 +26,7 @@ interface OpenClip {
 const TEST_SECONDS = 2;
 const CLIP_SECONDS = 5;
 const MAIN_MODES: CameraAsk[] = [
-  // First is the default: on the iPhone 16 Pro Max, 720p really records 60 fps while 1080p drops to 30.
-  { label: 'Back camera, 720p, asked for 60', width: 1280, height: 720, fps: 60 },
+  FILMING,
   { label: 'Back camera, 1080p, asked for 60', width: 1920, height: 1080, fps: 60 },
   { label: 'Back camera, 1080p, insisted on 60', width: 1920, height: 1080, fps: 60, insist: true },
   { label: 'Back camera, 1080p, asked for 120', width: 1920, height: 1080, fps: 120 },
@@ -35,7 +34,6 @@ const MAIN_MODES: CameraAsk[] = [
   { label: 'Front camera, 1080p, asked for 60', width: 1920, height: 1080, fps: 60, facing: 'user' },
 ];
 
-const message = (e: unknown) => (e instanceof Error ? e.message || e.name : String(e));
 const isStandalone = () =>
   matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
 /** Fastest back camera mode. Within 1 fps counts as a tie, and the earlier one wins (main camera, 720p first). */
@@ -54,16 +52,14 @@ function Check({ name, ok, text }: { name: string; ok: boolean | null; text: str
   );
 }
 
-export function App() {
+export function Checks({ onBack }: { onBack: () => void }) {
   const preview = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const openFrames = useRef<VideoFrames | null>(null);
-  const update = useRef<((reload?: boolean) => Promise<void>) | null>(null);
   const [standalone] = useState(isStandalone);
   const [offlineReady, setOfflineReady] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
   const [persisted, setPersisted] = useState<boolean | null>(null);
-  const [newVersion, setNewVersion] = useState(false);
   const [busy, setBusy] = useState('');
   const [problem, setProblem] = useState('');
   const [note, setNote] = useState('');
@@ -98,13 +94,12 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    update.current = registerSW({ onNeedRefresh: () => setNewVersion(true) });
     void navigator.serviceWorker?.ready.then(() => setOfflineReady(true));
     void navigator.storage?.persisted?.().then(setPersisted);
     const net = () => setOnline(navigator.onLine);
     addEventListener('online', net);
     addEventListener('offline', net);
-    openSaved().catch((e) => setProblem(`The saved video could not be opened: ${message(e)}`));
+    openSaved().catch((e) => setProblem(`The saved video could not be opened: ${explain(e)}`));
     return () => {
       removeEventListener('online', net);
       removeEventListener('offline', net);
@@ -126,7 +121,7 @@ export function App() {
         }
         sample.close();
       })
-      .catch((e) => !stale && setProblem(message(e)));
+      .catch((e) => !stale && setProblem(explain(e)));
     return () => void (stale = true);
   }, [clip, frame]);
 
@@ -137,8 +132,7 @@ export function App() {
     try {
       await job();
     } catch (e) {
-      const denied = e instanceof DOMException && e.name === 'NotAllowedError';
-      setProblem(denied ? 'The phone did not allow this. If it was the camera, close VERTEX, open it again and tap Allow.' : message(e));
+      setProblem(explain(e));
     } finally {
       setBusy('');
     }
@@ -156,8 +150,7 @@ export function App() {
           frames.close();
         } catch (e) {
           if (e instanceof DOMException && e.name === 'NotAllowedError') throw e;
-          const refused = e instanceof Error && e.name === 'OverconstrainedError';
-          found.push({ ask, error: refused ? 'This camera cannot do that size and speed together.' : message(e) });
+          found.push({ ask, error: explain(e) });
         }
         setResults([...found]);
       };
@@ -213,19 +206,16 @@ export function App() {
   return (
     <main>
       <header>
-        <h1>VERTEX</h1>
-        <p className="dim">Step 1: camera test. This version does not measure jumps.</p>
+        <h1>Phone checks</h1>
+        <p className="dim">Tests the camera, saving and sharing. These tests are kept apart from your jumps.</p>
       </header>
 
-      {newVersion && (
-        <button className="go" disabled={!!busy} onClick={() => void update.current?.(true)}>New version ready. Tap to update</button>
-      )}
       {problem && <section className="card alert" role="alert"><b className="bad">Problem</b><p>{problem}</p></section>}
       {(busy || note) && <section className="card" role="status"><p>{busy || note}</p></section>}
       <video ref={preview} hidden={!busy.match(/^(Camera|Filming|Starting)/)} muted playsInline />
 
       <section className="card">
-        <h2>Phone checks</h2>
+        <h2>This phone</h2>
         <Check name="Opened from Home Screen" ok={standalone} text={standalone ? 'Yes' : 'No'} />
         <Check name="Ready to work offline" ok={offlineReady} text={offlineReady ? 'Yes' : 'Not yet'} />
         <Check name="Internet right now" ok={null} text={online ? 'On' : 'Off'} />
@@ -291,6 +281,7 @@ export function App() {
         <button disabled={!!busy || !(results.length || clip)} onClick={() => void share([new File([report()], 'vertex-camera-report.txt', { type: 'text/plain' })])}>Share report</button>
         <p className="dim">The report has camera results only, no video. Nothing leaves this phone unless you share it.</p>
       </section>
+      <button disabled={!!busy} onClick={onBack}>Back to jumps</button>
     </main>
   );
 }

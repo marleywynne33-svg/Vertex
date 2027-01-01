@@ -14,7 +14,9 @@
     "check:pictures": "node scripts/check-pictures.ts",
     "check:cameras": "node scripts/check-app.ts cameras",
     "check:clip": "node scripts/check-app.ts clip",
-    "check:private": "node scripts/check-private.ts"
+    "check:private": "node scripts/check-private.ts",
+    "check:film": "node scripts/check-jump.ts film",
+    "check:measure": "node scripts/check-jump.ts measure"
   },
   "dependencies": {
     "idb": "^8.0.4",
