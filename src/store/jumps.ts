@@ -7,6 +7,8 @@ export interface Jump {
   /** When each frame is shown, copied from the video file. */
   times: number[];
   marks: Marks | null;
+  /** Not known for jumps kept before this was recorded. */
+  camera?: 'front' | 'back';
   fingerprint: string;
 }
 
@@ -29,8 +31,8 @@ export async function fingerprint(blob: Blob): Promise<string> {
 }
 
 /** Saves the video, then reads it back to be sure it was really stored. */
-export async function keepJump(video: Blob, times: readonly number[], filmedAt: string): Promise<Jump> {
-  const jump: Jump = { id: crypto.randomUUID(), filmedAt, times: [...times], marks: null, fingerprint: await fingerprint(video) };
+export async function keepJump(video: Blob, times: readonly number[], filmedAt: string, camera: 'front' | 'back'): Promise<Jump> {
+  const jump: Jump = { id: crypto.randomUUID(), filmedAt, times: [...times], marks: null, camera, fingerprint: await fingerprint(video) };
   const d = await db();
   const t = d.transaction(['jumps', 'videos'], 'readwrite');
   await Promise.all([t.objectStore('jumps').put(jump), t.objectStore('videos').put(video, jump.id), t.done]);

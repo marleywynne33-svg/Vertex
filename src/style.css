@@ -64,3 +64,5 @@ video.tall { max-height:42vh; }
 input[type=range] { width:100%; height:44px; margin:0; accent-color:var(--go); }
 .answer { display:grid; gap:10px; scroll-margin-bottom:16px; }
 .answer:empty { display:none; }
+.typing { display:grid; gap:8px; }
+.typing input { width:100%; min-height:64px; font:700 32px Consolas, Menlo, monospace; text-align:center; background:#000; color:var(--text); border:2px solid var(--line); border-radius:14px; }

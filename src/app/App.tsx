@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { registerSW } from 'virtual:pwa-register';
 import { Checks } from '../lab/Checks.tsx';
+import { Timing } from '../timing/Timing.tsx';
 import { Film } from './Film.tsx';
 import { Home } from './Home.tsx';
 import { Mark } from './Mark.tsx';
 import { Review, type Take } from './Review.tsx';
 
-type Screen = { name: 'home' } | { name: 'film' } | { name: 'review'; take: Take } | { name: 'jump'; id: string } | { name: 'checks' };
+type Screen = { name: 'home' } | { name: 'film' } | { name: 'review'; take: Take } | { name: 'jump'; id: string } | { name: 'checks' } | { name: 'timing' };
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'home' });
@@ -31,12 +32,15 @@ export function App() {
       return <Mark key={screen.id} id={screen.id} onBack={home} onNewJump={film} />;
     case 'checks':
       return <Checks onBack={home} />;
+    case 'timing':
+      return <Timing onBack={home} />;
     default:
       // An update is only offered here, so it can never interrupt filming or an unsaved video.
       return (
         <Home
           onNewJump={film}
           onOpen={(id) => setScreen({ name: 'jump', id })}
+          onTiming={() => setScreen({ name: 'timing' })}
           onChecks={() => setScreen({ name: 'checks' })}
           onUpdate={newVersion ? () => void update.current?.(true) : null}
         />

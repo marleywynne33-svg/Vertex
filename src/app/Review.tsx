@@ -7,6 +7,7 @@ import { keepJump } from '../store/jumps.ts';
 export interface Take {
   blob: Blob;
   filmedAt: string;
+  camera: 'front' | 'back';
 }
 interface Checked {
   times: readonly number[];
@@ -54,7 +55,7 @@ export function Review({ take, onKept, onRedo, onDelete }: Props) {
     setProblem('');
     try {
       await navigator.storage?.persist?.().catch(() => false);
-      onKept((await keepJump(take.blob, checked!.times, take.filmedAt)).id);
+      onKept((await keepJump(take.blob, checked!.times, take.filmedAt, take.camera)).id);
     } catch (e) {
       setProblem(explain(e));
       setSaving(false);

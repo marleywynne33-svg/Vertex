@@ -12,7 +12,14 @@ interface Run {
   stopped: Promise<void>;
 }
 
-export function Film({ onBack, onFilmed }: { onBack: () => void; onFilmed: (take: Take) => void }) {
+interface Props {
+  /** Filming the stopwatch: same camera and recording, but no countdown and no body guide. */
+  stopwatch?: boolean;
+  onBack: () => void;
+  onFilmed: (take: Take) => void;
+}
+
+export function Film({ stopwatch = false, onBack, onFilmed }: Props) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const beeps = useRef(new Beeps());
@@ -81,10 +88,11 @@ export function Film({ onBack, onFilmed }: { onBack: () => void; onFilmed: (take
     try {
       setPhase('countdown');
       const t0 = performance.now();
-      for (let n: number = delay; n > 0; n--) {
+      const seconds: number = stopwatch ? 0 : delay;
+      for (let n = seconds; n > 0; n--) {
         setCount(n);
         beeps.current.count(n <= 3);
-        await wait(t0 + (delay - n + 1) * 1000 - performance.now());
+        await wait(t0 + (seconds - n + 1) * 1000 - performance.now());
         if (me.cancelled) return;
       }
       const filmedAt = new Date().toISOString();
@@ -105,7 +113,7 @@ export function Film({ onBack, onFilmed }: { onBack: () => void; onFilmed: (take
       const blob = await recording.finish();
       if (me.cancelled) return;
       beeps.current.finished();
-      onFilmed({ blob, filmedAt });
+      onFilmed({ blob, filmedAt, camera: front ? 'front' : 'back' });
     } catch (e) {
       if (!me.cancelled) fail(explain(e));
     }
@@ -133,7 +141,7 @@ export function Film({ onBack, onFilmed }: { onBack: () => void; onFilmed: (take
           playsInline
           onResize={(e) => e.currentTarget.videoWidth && setShape({ w: e.currentTarget.videoWidth, h: e.currentTarget.videoHeight })}
         />
-        {phase !== 'problem' && (
+        {phase !== 'problem' && !stopwatch && (
           <>
             <div className="line head"><span>HEAD below this line</span></div>
             <svg className="body" viewBox="0 0 100 300" aria-hidden="true">
@@ -143,8 +151,8 @@ export function Film({ onBack, onFilmed }: { onBack: () => void; onFilmed: (take
             <div className="line feet"><span>FEET on this line</span></div>
           </>
         )}
-        {(phase === 'countdown' || phase === 'filming') && <div className="count" aria-live="assertive">{count}</div>}
-        {phase === 'filming' && <div className="filming-now">FILMING. JUMP!</div>}
+        {!stopwatch && (phase === 'countdown' || phase === 'filming') && <div className="count" aria-live="assertive">{count}</div>}
+        {phase === 'filming' && <div className="filming-now">{stopwatch ? 'FILMING' : 'FILMING. JUMP!'}</div>}
       </div>
 
       <div className="controls">
@@ -158,8 +166,8 @@ export function Film({ onBack, onFilmed }: { onBack: () => void; onFilmed: (take
         {live && <button className="danger huge" disabled={phase === 'finishing'} onClick={stopNow}>{phase === 'finishing' ? 'Finishing…' : 'Stop'}</button>}
         {(phase === 'opening' || phase === 'ready') && (
           <>
-            {shape.w > shape.h && <p className="bad">Turn the phone upright so your whole body fits.</p>}
-            <details>
+            {!stopwatch && shape.w > shape.h && <p className="bad">Turn the phone upright so your whole body fits.</p>}
+            {stopwatch ? <p>Hold the phone upright and still. Fit all four pink corners in the picture, as big as you can.</p> : <details>
               <summary>How to set up</summary>
               <ol>
                 <li>Prop the phone upright at about knee height, leaning back slightly, roughly 3 metres from where you will jump.</li>
@@ -169,7 +177,7 @@ export function Film({ onBack, onFilmed }: { onBack: () => void; onFilmed: (take
                 <li>Use bright light and keep the floor clear, so both feet are easy to see.</li>
                 <li>Jump after the long beep. Land with your legs as straight as at take-off, then bend.</li>
               </ol>
-            </details>
+            </details>}
             <div className="row">
               {[false, true].map((f) => (
                 <button key={String(f)} aria-pressed={front === f} className={front === f ? 'picked' : ''} onClick={() => {
@@ -178,12 +186,12 @@ export function Film({ onBack, onFilmed }: { onBack: () => void; onFilmed: (take
                 }}>{f ? 'Front camera' : 'Back camera'}</button>
               ))}
             </div>
-            <div className="row three">
+            {!stopwatch && <div className="row three">
               {([5, 10] as const).map((d) => (
                 <button key={d} aria-pressed={delay === d} className={delay === d ? 'picked' : ''} onClick={() => choose(d)}>{d} sec</button>
               ))}
               <button onClick={() => { beeps.current.unlock(); beeps.current.go(); }}>Test beep</button>
-            </div>
+            </div>}
             <div className="row film-go">
               <button onClick={onBack}>Back</button>
               <button className="go" disabled={phase !== 'ready'} onClick={() => void start()}>{phase === 'ready' ? 'Start' : 'Opening camera…'}</button>

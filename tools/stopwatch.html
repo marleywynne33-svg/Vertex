@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8" />
+<title>VERTEX stopwatch</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; }
+  body { display: grid; place-items: center; cursor: none; }
+  canvas { width: min(100vw, 100vh); height: min(100vw, 100vh); display: block; }
+</style>
+<canvas id="c"></canvas>
+<script>
+  // The newest time goes into the next of 8 boxes each time the screen updates. Every box then stays still for
+  // 8 updates, so a camera always sees some numbers that are sharp. The newest sharp number is the time.
+  // The black and white squares say the same number for the computer: 16 bits of milliseconds and a 4 bit check.
+  const c = document.getElementById('c'), g = c.getContext('2d', { alpha: false });
+  let k = 1;
+  const check = (v) => ((v & 15) * 3 + ((v >> 4) & 15) * 5 + ((v >> 8) & 15) * 7 + ((v >> 12) & 15) * 11 + 6) & 15;
+  function box(slot, ms) {
+    const x = (20 + (slot % 2) * 490) * k, y = (100 + (slot >> 1) * 200) * k;
+    g.fillStyle = '#fff';
+    g.fillRect(x, y, 470 * k, 195 * k);
+    g.fillStyle = '#000';
+    g.fillText((ms / 1000).toFixed(3).padStart(6, '0'), x + 235 * k, y + 92 * k);
+    const bits = (ms << 4) | check(ms);
+    for (let i = 0; i < 20; i++) {
+      if ((bits >> (19 - i)) & 1) g.fillRect(x + (5 + (i % 10) * 46) * k, y + (110 + (i > 9 ? 38 : 0)) * k, 46 * k, 38 * k);
+    }
+  }
+  function setUp() {
+    const px = Math.round(Math.min(innerWidth, innerHeight) * devicePixelRatio);
+    c.width = c.height = px;
+    k = px / 1000;
+    g.fillStyle = '#fff';
+    g.fillRect(0, 0, px, px);
+    g.fillStyle = '#f0f';
+    for (const [x, y] of [[10, 10], [910, 10], [10, 910], [910, 910]]) g.fillRect(x * k, y * k, 80 * k, 80 * k);
+    g.textAlign = 'center';
+    g.font = `700 ${118 * k}px Consolas, monospace`;
+  }
+  function say(text, bad) {
+    g.save();
+    g.fillStyle = '#fff';
+    g.fillRect(100 * k, 910 * k, 800 * k, 80 * k);
+    g.fillStyle = bad ? '#c00' : '#060';
+    g.font = `700 ${30 * k}px Arial`;
+    g.fillText(text, 500 * k, 962 * k);
+    g.restore();
+  }
+  window.show = (slot, ms) => box(slot, ms); // lets the tests draw any time they like
+  window.setUp = setUp;
+  setUp();
+  if (!location.hash.includes('test')) {
+    addEventListener('resize', setUp);
+    addEventListener('dblclick', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));
+    let n = 0, recent = [];
+    const tick = (t) => {
+      box(n++ % 8, Math.round(t) % 60000);
+      recent.push(t);
+      if (recent.length > 240) {
+        const gaps = recent.slice(1).map((v, i) => v - recent[i]), mean = (recent.at(-1) - recent[0]) / gaps.length;
+        const slow = mean > 9, missed = gaps.filter((v) => v > mean * 1.6).length;
+        say(slow ? 'TOO SLOW: drag this window to your other screen' : missed > 4 ? 'UNSTEADY: close other programs' : `GOOD: ${Math.round(1000 / mean)} updates a second. Double-click for full screen`, slow || missed > 4);
+        recent = [];
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+</script>
+</html>

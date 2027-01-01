@@ -13,10 +13,11 @@ interface Props {
   onNewJump: () => void;
   onOpen: (id: string) => void;
   onChecks: () => void;
+  onTiming: () => void;
   onUpdate: (() => void) | null;
 }
 
-export function Home({ onNewJump, onOpen, onChecks, onUpdate }: Props) {
+export function Home({ onNewJump, onOpen, onChecks, onTiming, onUpdate }: Props) {
   const [jumps, setJumps] = useState<Jump[] | null>(null);
   const [problem, setProblem] = useState('');
   useEffect(() => {
@@ -30,7 +31,8 @@ export function Home({ onNewJump, onOpen, onChecks, onUpdate }: Props) {
       <button className="go huge" onClick={onNewJump}>New jump</button>
       <section className="card trust">
         <b>Heights are not trusted yet</b>
-        <p>The stopwatch timing test has not been done. Until it passes, treat every height as a trial.</p>
+        <p>The stopwatch timing test has not been passed. Until it is, treat every height as a trial.</p>
+        <button onClick={onTiming}>Timing test</button>
       </section>
       {problem && <section className="card alert" role="alert"><p>{problem}</p></section>}
       <section className="card">

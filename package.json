@@ -16,7 +16,10 @@
     "check:clip": "node scripts/check-app.ts clip",
     "check:private": "node scripts/check-private.ts",
     "check:film": "node scripts/check-jump.ts film",
-    "check:measure": "node scripts/check-jump.ts measure"
+    "check:measure": "node scripts/check-jump.ts measure",
+    "check:timing-screen": "node scripts/check-jump.ts timing",
+    "check:stopwatch": "node scripts/check-stopwatch.ts",
+    "stopwatch": "node scripts/stopwatch.ts"
   },
   "dependencies": {
     "idb": "^8.0.4",

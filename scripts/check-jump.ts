@@ -1,11 +1,11 @@
-// Filming and measuring. Two halves that do not depend on each other: node scripts/check-jump.ts film | measure
+// Filming, measuring and the stopwatch test. Three parts that do not depend on each other: node scripts/check-jump.ts film | measure | timing
 import assert from 'node:assert/strict';
 import { probeSaved, SHOTS, withApp } from './harness.ts';
 
 const part = process.argv[2];
-assert.ok(part === 'film' || part === 'measure', 'say which half: film or measure');
+assert.ok(part === 'film' || part === 'measure' || part === 'timing', 'say which part: film, measure or timing');
 
-await withApp(part, part === 'film' ? 5184 : 5185, async (app) => {
+await withApp(part, { film: 5184, measure: 5185, timing: 5188 }[part], async (app) => {
   let { page } = app;
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -25,6 +25,61 @@ await withApp(part, part === 'film' ? 5184 : 5185, async (app) => {
     db.close();
     return n;
   });
+
+  if (part === 'timing') {
+    await page.evaluate(() => {
+      const shared: string[] = ((window as any).shared = []);
+      navigator.canShare = () => true;
+      navigator.share = async (d) => { for (const f of d!.files!) shared.push(f.name.endsWith('results.txt') ? await f.text() : f.name); };
+    });
+    await button('Timing test').click();
+    await page.getByText('0 of 3 runs done').first().waitFor();
+    const differences = [0.012, -0.009, 0.004]; // what the stopwatch will seem to be out by
+    for (const [n, want] of differences.entries()) {
+      await button('Film the stopwatch').click();
+      await button('Start').and(page.locator(':enabled')).click();
+      await page.getByText('FILMING', { exact: true }).waitFor();
+      await page.waitForTimeout(2500);
+      await button('Stop').click();
+      await page.locator('canvas[data-frame="60"]').waitFor();
+      const shownAt = async () => parseFloat(/at ([\d.]+) s/.exec(await page.getByText(/^Frame \d+ of/).innerText())![1]!);
+      const type = (s: number) => page.getByPlaceholder('12.345').fill((s % 60).toFixed(3).padStart(6, '0'));
+      const a = await shownAt();
+      await page.getByPlaceholder('12.345').fill('12.34');
+      assert.ok(await button('Use as first').isDisabled(), 'a half-typed number is refused');
+      await type(59.7);
+      await button('Use as first').click();
+      await page.getByText('SECOND').or(page.locator('canvas:not([data-frame="60"])')).first().waitFor();
+      const b = await shownAt();
+      assert.ok(b - a >= 0.5 && b - a < 0.6, 'moves on by half a second');
+      await type(59.7 + (b - a) - want);
+      await button(/^Use as second/).click();
+      await page.getByText('Run saved').waitFor();
+      const got = parseFloat((await page.getByText(/^Difference/).innerText()).replace('−', '-').replace(/[^\d.-]/g, ''));
+      assert.ok(Math.abs(got - want) <= 0.0015, `difference ${got}, expected ${want}`);
+      if (n === 0) {
+        await page.screenshot({ path: `${SHOTS}/timing-read.png`, fullPage: true });
+        await button('Share this video').click();
+      }
+      await button('Done').click();
+    }
+    await page.getByText('PASS', { exact: true }).waitFor();
+    await button('Share results').click();
+    await page.waitForFunction(() => (window as any).shared.length === 3);
+    const [video, list, results] = await page.evaluate(() => (window as any).shared as string[]);
+    assert.match(video!, /^vertex-timing-back-[\d-]+\.mp4$/);
+    assert.match(list!, /\.timing\.txt$/);
+    assert.equal(JSON.parse(results!).runs.length, 3);
+    await page.screenshot({ path: `${SHOTS}/timing-list.png`, fullPage: true });
+    console.log('PASS three stopwatch runs compared, judged and shared');
+    await app.reopenWithNoServer();
+    page = app.page;
+    await page.getByText('None yet.').waitFor(); // stopwatch films never appear as jumps
+    await button('Timing test').click();
+    await page.getByText('PASS', { exact: true }).waitFor();
+    console.log('PASS with no server the runs are still there, and kept apart from jumps');
+    return;
+  }
 
   await button('New jump').click();
   await button('5 sec').click();
