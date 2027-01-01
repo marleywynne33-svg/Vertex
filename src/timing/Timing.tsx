@@ -42,7 +42,13 @@ function Verdict({ v }: { v: CameraVerdict }) {
       <p><b>{name}: </b><b className={v.verdict === 'pass' ? 'good' : v.verdict === 'fail' ? 'bad' : 'dim'}>
         {v.verdict === 'not finished' ? `${v.runs} of ${PASS.runsPerCamera} runs done` : v.verdict === 'pass' ? 'PASS' : 'FAIL'}
       </b></p>
-      {v.average !== null && <p className="dim">Average difference {signed(v.average)}, worst {signed(v.worst!)}</p>}
+      {v.average !== null && (
+        <>
+          <p>Average with signs kept: <b>{signed(v.average)}</b></p>
+          <p>Average size of the errors: <b>{v.averageSize!.toFixed(3)} s</b></p>
+          <p>Worst run: <b>{signed(v.worst!)}</b></p>
+        </>
+      )}
     </div>
   );
 }
@@ -83,7 +89,7 @@ function RunList({ problem, onFilm, onOpen, onBack }: { problem: string; onFilm:
         <h2>Result</h2>
         {verdicts.map((v) => <Verdict key={v.camera} v={v} />)}
         <p className="dim">
-          To pass: the average within {PASS.averageSeconds.toFixed(3)} s and every run within {PASS.eachSeconds.toFixed(3)} s. Set before any filming.
+          To pass: the average with signs kept within {PASS.averageSeconds.toFixed(3)} s, and every run within {PASS.eachSeconds.toFixed(3)} s. Set before any filming.
         </p>
       </section>
       <section className="card">

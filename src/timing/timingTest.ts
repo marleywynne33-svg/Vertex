@@ -5,7 +5,7 @@
  */
 export const PASS = {
   runsPerCamera: 3,
-  /** The average difference, either way, for each camera. */
+  /** The average difference for each camera with plus and minus signs kept, so it shows a lean one way. Errors can cancel out in it. */
   averageSeconds: 0.005,
   /** Every single run. */
   eachSeconds: 0.02,
@@ -46,7 +46,10 @@ export function compareRun({ times, first, second }: Run): RunResult {
 export interface CameraVerdict {
   camera: Camera;
   runs: number;
+  /** Plus and minus signs kept. This is the one the 0.005 s pass mark applies to. */
   average: number | null;
+  /** Signs ignored, so nothing cancels out. Reported only: it has no pass mark. */
+  averageSize: number | null;
   worst: number | null;
   verdict: 'not finished' | 'pass' | 'fail';
 }
@@ -54,11 +57,12 @@ export interface CameraVerdict {
 /** Every finished run counts. None are left out, however bad. */
 export function judge(camera: Camera, runs: readonly Run[]): CameraVerdict {
   const d = runs.filter((r) => r.camera === camera).map(compareRun).flatMap((r) => (r.ok ? [r.difference] : []));
-  if (!d.length) return { camera, runs: 0, average: null, worst: null, verdict: 'not finished' };
+  if (!d.length) return { camera, runs: 0, average: null, averageSize: null, worst: null, verdict: 'not finished' };
   const average = d.reduce((a, b) => a + b, 0) / d.length;
+  const averageSize = d.reduce((a, b) => a + Math.abs(b), 0) / d.length;
   const worst = d.reduce((a, b) => (Math.abs(b) > Math.abs(a) ? b : a));
   const tiny = 1e-9;
   const verdict =
     d.length < PASS.runsPerCamera ? 'not finished' : Math.abs(average) <= PASS.averageSeconds + tiny && Math.abs(worst) <= PASS.eachSeconds + tiny ? 'pass' : 'fail';
-  return { camera, runs: d.length, average, worst, verdict };
+  return { camera, runs: d.length, average, averageSize, worst, verdict };
 }

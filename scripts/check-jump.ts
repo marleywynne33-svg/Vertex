@@ -70,6 +70,8 @@ await withApp(part, { film: 5184, measure: 5185, timing: 5188 }[part], async (ap
     }
     await page.getByText('PASS', { exact: true }).waitFor();
     await page.getByText('1 of 3 runs done').waitFor();
+    await page.getByText('Average with signs kept: +0.002 s').waitFor();
+    await page.getByText('Average size of the errors: 0.008 s').waitFor();
     await button('Share results').click();
     await page.waitForFunction(() => (window as any).shared.length === 3);
     const [video, list, results] = await page.evaluate(() => (window as any).shared as string[]);

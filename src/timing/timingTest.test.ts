@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareRun, judge, readClock, type Camera, type Run } from './timingTest.ts';
+import { compareRun, judge, PASS, readClock, type Camera, type Run } from './timingTest.ts';
 
 const times = Array.from({ length: 300 }, (_, i) => i / 60);
 /** A run where the stopwatch moved on by half a second, less the given difference. */
@@ -38,6 +38,12 @@ describe('judge', () => {
     expect(verdict(0.006, 0.007, 0.006)).toBe('fail');
     expect(verdict(-0.006, -0.007, -0.006)).toBe('fail');
   });
+  it('reports the average with signs kept and with signs ignored', () => {
+    const v = judge('back', [run(0.018), run(-0.018), run(0.003)]);
+    expect(v.average).toBeCloseTo(0.001, 9);
+    expect(v.averageSize).toBeCloseTo(0.013, 9);
+  });
+  it('keeps the pass marks that were fixed before filming', () => expect(PASS).toEqual({ runsPerCamera: 3, averageSeconds: 0.005, eachSeconds: 0.02 }));
   it('judges each camera by itself', () => {
     const runs = [run(0), run(0), run(0), run(0.1, 'front')];
     expect(judge('back', runs).verdict).toBe('pass');

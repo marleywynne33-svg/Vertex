@@ -120,7 +120,10 @@ export interface Verdict {
   frames: number;
   read: number;
   gaps: number;
+  /** Plus and minus signs kept, so errors can cancel out. */
   averageMs: number;
+  /** Signs ignored. Reported only. */
+  averageSizeMs: number;
   typicalMs: number;
   worstMs: number;
   within10ms: number;
@@ -157,7 +160,7 @@ export async function checkStopwatch(file: string): Promise<Verdict> {
   const clockRate = b > a ? ((times[b]! - times[a]!) * 1000) / ((clock[b]! - clock[a]! + 60000) % 60000) - 1 : NaN;
   const result = {
     frames: times.length, read: seen.length, gaps: errors.length,
-    averageMs: errors.reduce((s, x) => s + x, 0) / errors.length, typicalMs: rms(errors), worstMs: Math.max(0, ...errors.map(Math.abs)),
+    averageMs: errors.reduce((s, x) => s + x, 0) / errors.length, averageSizeMs: errors.reduce((s, x) => s + Math.abs(x), 0) / errors.length, typicalMs: rms(errors), worstMs: Math.max(0, ...errors.map(Math.abs)),
     within10ms: within(10), within20ms: within(20), clockRate, typicalIfEvenMs: rms(evenErrors), clock,
   };
   const enough = result.read >= result.frames * AUTO_PASS.readable && errors.length > 100;
@@ -172,7 +175,7 @@ if (import.meta.main) {
     console.log([
       `${r.verdict}  ${f.split(/[\\/]/).at(-1)}`,
       `  stopwatch read in ${r.read} of ${r.frames} frames, ${r.gaps} gaps of 0.4 to 0.7 s checked`,
-      `  average ${r.averageMs.toFixed(1)} ms, typical ${r.typicalMs.toFixed(1)} ms, worst ${r.worstMs.toFixed(1)} ms`,
+      `  average with signs kept ${r.averageMs.toFixed(1)} ms, average size ${r.averageSizeMs.toFixed(1)} ms, root mean square ${r.typicalMs.toFixed(1)} ms, worst ${r.worstMs.toFixed(1)} ms`,
       `  within 10 ms: ${(r.within10ms * 100).toFixed(1)}% (needs 95), within 20 ms: ${(r.within20ms * 100).toFixed(1)}% (needs 99), clock rate ${(r.clockRate * 100).toFixed(2)}% (needs 0.5 or less)`,
       `  for finding causes: typical error if frames were evenly spaced would be ${r.typicalIfEvenMs.toFixed(1)} ms`,
     ].join('\n'));
