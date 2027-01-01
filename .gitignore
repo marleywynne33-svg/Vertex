@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.local/
+*.log
+.env*
+
+# Private: videos and jump results must never go in this repository
+*.mp4
+*.mov
+*.m4v
+*.webm
+*.mkv
+*.avi
+*.vertex.json
+*.timing.txt
+*.timing.json
+vertex-*.txt
+/jumps/
+/results/
+/videos/
