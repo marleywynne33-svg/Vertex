@@ -101,7 +101,7 @@ export function readPicture(px: Buffer, w: number, h: number): number | null {
 }
 
 async function* pictures(file: string, w: number, h: number): AsyncGenerator<Buffer> {
-  const ff = spawn('ffmpeg', ['-v', 'error', '-i', file, '-vf', 'setpts=N', '-fps_mode', 'passthrough', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const ff = spawn('ffmpeg', ['-v', 'error', '-i', file, '-vf', 'settb=1/1000,setpts=N', '-fps_mode', 'passthrough', '-enc_time_base', '1:1000', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], { stdio: ['ignore', 'pipe', 'inherit'] });
   const size = w * h * 3;
   let parts: Buffer[] = [], have = 0;
   for await (const chunk of ff.stdout as AsyncIterable<Buffer>) {
