@@ -66,3 +66,15 @@ input[type=range] { width:100%; height:44px; margin:0; accent-color:var(--go); }
 .answer:empty { display:none; }
 .typing { display:grid; gap:8px; }
 .typing input { width:100%; min-height:64px; font:700 32px Consolas, Menlo, monospace; text-align:center; background:#000; color:var(--text); border:2px solid var(--line); border-radius:14px; }
+.typing textarea { width:100%; font:inherit; background:#000; color:var(--text); border:2px solid var(--line); border-radius:14px; padding:12px; resize:vertical; }
+button.jump small { color:var(--dim); font-size:15px; }
+button.jump span { min-width:0; }
+button.jump .note { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.chart { margin:0; display:grid; gap:6px; }
+.chart figcaption { font-size:16px; color:var(--dim); }
+.chart svg { width:100%; display:block; touch-action:manipulation; }
+.chart text { fill:var(--dim); font-size:14px; font-variant-numeric:tabular-nums; }
+.chart .grid { stroke:var(--line); stroke-width:1; }
+.chart .range { stroke:var(--dim); stroke-width:1.5; opacity:.6; }
+.chart polyline { fill:none; stroke:var(--go); stroke-width:2; stroke-linejoin:round; }
+.chart circle { fill:var(--go); stroke:var(--card); stroke-width:2; }

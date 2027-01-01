@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { explain } from '../camera/camera.ts';
 import { summariseTiming, type TimingSummary } from '../measure/timingSummary.ts';
 import { VideoFrames } from '../measure/videoFrames.ts';
 import { keepJump } from '../store/jumps.ts';
+import { Player } from './Player.tsx';
 
 export interface Take {
   blob: Blob;
@@ -23,16 +24,11 @@ interface Props {
 }
 
 export function Review({ take, onKept, onRedo, onDelete }: Props) {
-  const video = useRef<HTMLVideoElement>(null);
   const [checked, setChecked] = useState<Checked | null>(null);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
 
   useEffect(() => {
-    const url = URL.createObjectURL(take.blob);
-    const v = video.current!;
-    v.src = url;
-    v.play().catch(() => {}); // the play button still works if the phone wants a tap first
     let left = false;
     VideoFrames.open(take.blob)
       .then((f) => {
@@ -44,9 +40,6 @@ export function Review({ take, onKept, onRedo, onDelete }: Props) {
       .catch((e) => !left && setChecked({ times: [], timing: null, problem: `This video cannot be measured: ${explain(e)}` }));
     return () => {
       left = true;
-      v.removeAttribute('src');
-      v.load();
-      URL.revokeObjectURL(url);
     };
   }, [take]);
 
@@ -65,7 +58,7 @@ export function Review({ take, onKept, onRedo, onDelete }: Props) {
   return (
     <main>
       <h1>Your jump</h1>
-      <video ref={video} className="tall" muted playsInline loop controls />
+      <Player blob={take.blob} />
       {problem && <section className="card alert" role="alert"><p>{problem}</p></section>}
       {checked?.problem && <p className="bad" role="alert">{checked.problem}</p>}
       {checked?.timing && (

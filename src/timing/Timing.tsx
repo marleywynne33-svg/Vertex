@@ -5,6 +5,7 @@ import { shareFiles } from '../app/share.ts';
 import { StepView, useSteps } from '../app/steps.tsx';
 import { explain } from '../camera/camera.ts';
 import { VideoFrames } from '../measure/videoFrames.ts';
+import { TIMING_PASSED } from '../measure/trust.ts';
 import { addRun, deleteRun, listRuns, openRun, saveRun, type SavedRun } from './store.ts';
 import { compareRun, judge, PASS, readClock, type Camera, type CameraVerdict, type Reading } from './timingTest.ts';
 
@@ -82,6 +83,7 @@ function RunList({ problem, onFilm, onOpen, onBack }: { problem: string; onFilm:
   return (
     <main>
       <h1>Timing test</h1>
+      <p className="good">The back camera passed on {TIMING_PASSED}. The PC read three films, so films without typed numbers still say “Not finished” below.</p>
       <p>Checks that VERTEX’s time matches a real clock. Do {PASS.runsPerCamera} runs with each camera.</p>
       {(problem || error) && <section className="card alert" role="alert"><p>{problem || error}</p></section>}
       <button className="go huge" onClick={onFilm}>Film the stopwatch</button>

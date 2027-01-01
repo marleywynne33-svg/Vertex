@@ -19,7 +19,9 @@
     "check:measure": "node scripts/check-jump.ts measure",
     "check:timing-screen": "node scripts/check-jump.ts timing",
     "check:stopwatch": "node scripts/check-stopwatch.ts",
-    "stopwatch": "node scripts/stopwatch.ts"
+    "stopwatch": "node scripts/stopwatch.ts",
+    "check:history": "node scripts/check-jump.ts history",
+    "arrived": "node scripts/arrived.ts"
   },
   "dependencies": {
     "idb": "^8.0.4",

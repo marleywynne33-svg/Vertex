@@ -1,11 +1,14 @@
-// Filming, measuring and the stopwatch test. Three parts that do not depend on each other: node scripts/check-jump.ts film | measure | timing
+// Filming, measuring, history with sending, and the stopwatch test. Parts that do not depend on each other:
+// node scripts/check-jump.ts film | measure | history | timing
 import assert from 'node:assert/strict';
+import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { checkArrived } from './arrived.ts';
 import { probeSaved, SHOTS, withApp } from './harness.ts';
 
 const part = process.argv[2];
-assert.ok(part === 'film' || part === 'measure' || part === 'timing', 'say which part: film, measure or timing');
+assert.ok(part === 'film' || part === 'measure' || part === 'history' || part === 'timing', 'say which part: film, measure, history or timing');
 
-await withApp(part, { film: 5184, measure: 5185, timing: 5188 }[part], async (app) => {
+await withApp(part, { film: 5184, measure: 5185, timing: 5188, history: 5189 }[part], async (app) => {
   let { page } = app;
   const button = (name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' });
   await page.evaluate(() => navigator.serviceWorker.ready);
@@ -168,6 +171,122 @@ await withApp(part, { film: 5184, measure: 5185, timing: 5188 }[part], async (ap
   await button('Keep').click();
   await page.locator('canvas[data-frame="0"]').waitFor();
   assert.equal(await videosKept(), 1);
+
+  if (part === 'history') {
+    // One filmed jump, copied in the browser's storage to make six older ones. Some are as the first version saved them.
+    await page.evaluate(async () => {
+      const w = window as any;
+      const db = await new Promise<IDBDatabase>((ok) => { const r = indexedDB.open('vertex'); r.onsuccess = () => ok(r.result); });
+      const all = (s: string) => new Promise<any[]>((ok) => { const r = db.transaction(s).objectStore(s).getAll(); r.onsuccess = () => ok(r.result); });
+      const [jump] = await all('jumps'), [video] = await all('videos');
+      const t = db.transaction(['jumps', 'videos'], 'readwrite');
+      const landings = [88, 91, 90, 94, 93, null];
+      landings.forEach((landing, i) => {
+        const { camera, ...old } = jump;
+        const copy = { ...(i < 3 ? old : jump), id: `old-${i}`, filmedAt: new Date(Date.UTC(2026, 11, 20 + i, 3, 4, 5)).toISOString(), marks: landing && { takeoff: 60, landing } };
+        t.objectStore('jumps').put(copy);
+        t.objectStore('videos').put(video, copy.id);
+      });
+      await new Promise((ok) => (t.oncomplete = ok));
+      db.close();
+      w.camera = jump.camera;
+    });
+    assert.equal(await page.evaluate(() => (window as any).camera), 'back');
+    const pretendShare = () => page.evaluate(() => {
+      const w = window as any;
+      w.shares = []; w.cancel = false;
+      navigator.canShare = () => true;
+      navigator.share = async (d) => {
+        if (!navigator.userActivation.isActive) throw new Error('not straight from a tap');
+        if (w.cancel) throw new DOMException('', 'AbortError');
+        w.shares.push(d!.files);
+      };
+    });
+    const folder = '.local/arrived';
+    await rm(folder, { recursive: true, force: true });
+    await mkdir(folder, { recursive: true });
+    const receive = async () => {
+      const files = await page.evaluate(async () => Promise.all((window as any).shares.splice(0).flat().map(async (f: File) => [f.name, await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]!); r.readAsDataURL(f); })] as const)));
+      for (const [name, b64] of files) await writeFile(`${folder}/${name}`, Buffer.from(b64, 'base64'));
+      return files.map(([name]) => name);
+    };
+
+    await pretendShare();
+    await page.getByPlaceholder(/^Shoes/).fill('SECRET note, new shoes and a very long line that must not push the height off the screen');
+    await page.getByText('Notes saved').waitFor();
+    await button('Watch the video').click();
+    await page.waitForFunction(() => { const v = document.querySelector('video'); return !!v && v.currentTime > 0.3; });
+    await button('Close the video').click();
+    console.log('PASS notes are saved and the jump can be watched again');
+    await button('Done').click();
+
+    await page.getByText('7 jumps not sent to your PC yet.').waitFor();
+    assert.equal(await page.locator('button.jump').count(), 7);
+    const listed = await page.locator('button.jump b').allInnerTexts();
+    const cms = listed.filter((t) => t.endsWith(' cm')).map(parseFloat);
+    assert.equal(cms.length, 5, 'two jumps are not marked, so they show no height');
+    assert.equal(parseFloat(await page.locator('.height').innerText()), Math.max(...cms), 'the best is the highest in the list');
+    assert.equal(await page.locator('.chart circle').count(), 5);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing is wider than the phone');
+    await page.getByLabel('Best').getByText('TIMING CHECKED, HEIGHT NOT YET').or(page.getByLabel('Best').getByText('NOT TRUSTED YET')).waitFor();
+    const box = (await page.locator('.chart svg').boundingBox())!;
+    await page.mouse.click(box.x + 45, box.y + 60);
+    await page.locator('.chart').getByText(`${cms.at(-1)!.toFixed(1)} cm`).waitFor(); // the list is newest first, the chart oldest first
+    await page.screenshot({ path: `${SHOTS}/history.png`, fullPage: true });
+    console.log('PASS list, best and chart agree, and jumps saved by the older version still open');
+
+    const sendAll = button(/^Send all new/).and(page.locator(':enabled'));
+    await page.evaluate(() => void ((window as any).cancel = true));
+    await sendAll.click();
+    await page.getByText('Nothing was marked as sent.').waitFor();
+    await page.getByText('7 jumps not sent to your PC yet.').waitFor();
+    await page.evaluate(() => void ((window as any).cancel = false));
+    await sendAll.click();
+    await page.getByText('2 jumps not sent to your PC yet.').waitFor();
+    assert.equal((await receive()).length, 15);
+    await sendAll.click();
+    await page.getByText('Every jump has been shared.').waitFor();
+    assert.equal((await receive()).length, 6);
+    console.log('PASS Send all new: cancelling marks nothing, then 5 jumps and then 2');
+
+    const arrived = await checkArrived(folder);
+    assert.deepEqual(arrived.map((a) => a.problem), Array(7).fill(''));
+    for (const f of await readdir(folder)) if (f.includes('.timing')) assert.doesNotMatch(await readFile(`${folder}/${f}`, 'utf8'), /SECRET|heightCm|landing|takeoff/i);
+    const first = arrived[0]!.name;
+    const whole = await readFile(`${folder}/${first}.mp4`);
+    await writeFile(`${folder}/${first}.mp4`, whole.subarray(0, whole.length - 5000));
+    assert.notEqual((await checkArrived(folder))[0]!.problem, '', 'a cut-off video is noticed');
+    await rename(`${folder}/${first}.timing.txt`, `${folder}/gone.txt`);
+    assert.equal((await checkArrived(folder))[0]!.problem, 'the timing file is missing');
+    console.log('PASS every jump arrives undamaged, nothing leaks, and a cut-off video is noticed');
+
+    // A change after sending: only the small results file goes again.
+    await page.locator('button.jump').first().click();
+    await page.getByText(/^Shared .*Check it is on your PC/).waitFor();
+    await page.getByPlaceholder(/^Shoes/).fill('changed my mind');
+    await page.getByText('Changed since you last sent it. Send it again.').waitFor();
+    await page.screenshot({ path: `${SHOTS}/jump-page.png`, fullPage: true });
+    await button('Done').and(page.locator(':enabled')).click();
+    await page.getByText('1 jump changed since you last sent it.').waitFor();
+    await sendAll.click();
+    await page.getByText('Every jump has been shared.').waitFor();
+    const again = await receive();
+    assert.equal(again.length, 1);
+    assert.equal(JSON.parse(await readFile(`${folder}/${again[0]}`, 'utf8')).notes, 'changed my mind');
+    console.log('PASS a change after sending sends just the new results file');
+
+    await app.reopenWithNoServer();
+    page = app.page;
+    await page.getByText('Every jump has been shared.').waitFor();
+    await pretendShare();
+    await page.getByText('changed my mind').click();
+    await button('Send to PC').and(page.locator(':enabled')).click();
+    await page.waitForFunction(() => (window as any).shares.length === 1);
+    assert.equal((await receive()).length, 3, 'Send to PC always sends all three files');
+    console.log('PASS with no server, notes and sent marks are still there, and one jump can be sent again');
+    return;
+  }
+
   const pts = await probeSaved(page, 'vertex', 'videos', '.local/jump.mp4');
   const go = async (n: number) => { await page.getByLabel('Move through the video').fill(String(n)); await page.locator(`canvas[data-frame="${n}"]`).waitFor(); };
   const expected = (a: number, b: number) => ((9.81 * (pts[b]! - pts[a]!) ** 2) / 8 * 100).toFixed(1);

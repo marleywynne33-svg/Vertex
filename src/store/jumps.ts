@@ -10,6 +10,10 @@ export interface Jump {
   /** Not known for jumps kept before this was recorded. */
   camera?: 'front' | 'back';
   fingerprint: string;
+  /** Missing on jumps kept before notes existed. */
+  notes?: string;
+  /** What was in the files when they were last shared, so a later change can be noticed. */
+  sent?: { at: string; marks: Marks | null; notes: string };
 }
 
 interface VertexDB extends DBSchema {
@@ -56,12 +60,13 @@ export async function openJump(id: string): Promise<{ jump: Jump; video: Blob }>
   return { jump, video };
 }
 
-export async function saveMarks(id: string, marks: Marks | null): Promise<void> {
+/** Changes only what is given, in one step, so marks, notes and sending can never overwrite each other. */
+export async function updateJump(id: string, change: Partial<Pick<Jump, 'marks' | 'notes' | 'sent'>>): Promise<void> {
   const d = await db();
   const t = d.transaction('jumps', 'readwrite');
   const jump = await t.store.get(id);
   if (!jump) throw new Error('This jump is no longer on the phone.');
-  await t.store.put({ ...jump, marks });
+  await t.store.put({ ...jump, ...change });
   await t.done;
 }
 
